@@ -56,3 +56,6 @@ api.nvim_create_autocmd("FileType", {
     vim.opt_local.complete:append("kspell")
   end
 })
+
+-- Idel timeout before things start to happen
+vim.o.updatetime = 300

@@ -1,92 +1,132 @@
 local lsps = {
-    "lua_ls",
-    "ts_ls",
-    "eslint",
-    "gopls",
-    "clangd",
-    "ruff",
-    "sqls",
+  "lua_ls",
+  "ts_ls",
+  "eslint",
+  "gopls",
+  "clangd",
+  "ruff",
+  "sqls",
 }
 
--- format the file based on lsp
-local function cleanFormat()
-    vim.lsp.buf.format({})
+-- Format the file based on LSP --
+local function clean_format()
+  vim.lsp.buf.format({})
+  vim.lsp.buf.code_action({
+    apply = true,
+    context = {
+      only = {
+        "source.fixAll",
+        -- probably don't need to trigger this each time
+        -- "source.organizeImports",
+      },
+      diagnostics = {},
+    }
+  })
 end
 
--- Handle jumping between diagnostic issues
-local function forwards()
-    vim.diagnostic.jump({
-        float = true,
-        count = 1,
-        wrap = true,
-    })
-end
+local function on_attach(client, bufnr)
+  local opts = { buffer = bufnr, noremap = true, silent = true }
+  -- Jump to definition
+  vim.keymap.set("n", "gd", vim.lsp.buf.definition, opts)
+  -- Basic Details
+  vim.keymap.set("n", "K", vim.lsp.buf.hover, opts)
+  -- Signatures when in insert mode
+  vim.keymap.set("i", "<C-k>", vim.lsp.buf.signature_help, opts)
 
-local function backwards()
-    vim.diagnostic.jump({
-        float = true,
-        count = -1,
-        wrap = true,
+  -- Rename token throughout project
+  vim.keymap.set("n", "<leader>rn", vim.lsp.buf.rename, opts)
+  vim.keymap.set("n", "<leader>cf", clean_format, opts)
+
+  -- Jump between issues
+  vim.keymap.set("n", "<leader>ih", function()
+    vim.diagnostic.jump({ float = true, count = -1, wrap = true })
+  end, opts)
+
+  vim.keymap.set("n", "<leader>in", function()
+    vim.diagnostic.jump({ float = true, count = 1, wrap = true })
+  end, opts)
+
+  -- Semantic tokens the correct way (0.11+)
+  if client.server_capabilities.semanticTokensProvider then
+    local augroup = vim.api.nvim_create_augroup("SemanticTokens", {})
+    vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "TextChanged" }, {
+      group = augroup,
+      buffer = bufnr,
+      callback = function()
+        vim.lsp.semantic_tokens.start(bufnr, client.id)
+      end,
     })
+    vim.lsp.semantic_tokens.start(bufnr, client.id)
+  end
+
+  -- Autohighlight under cursor when stopped
+  if client.server_capabilities.documentHighlightProvider then
+    vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
+      buffer = bufnr,
+      callback = vim.lsp.buf.document_highlight,
+    })
+    vim.api.nvim_create_autocmd("CursorMoved", {
+      buffer = bufnr,
+      callback = vim.lsp.buf.clear_references,
+    })
+  end
 end
 
 return {
+  {
+    "williamboman/mason.nvim",
+    config = function ()
+      require("mason").setup()
+    end
+  },
+  {
+    "williamboman/mason-lspconfig.nvim",
+    config = function ()
+      require("mason-lspconfig").setup({
+        automatic_installation = true,
+        ensure_installed = {
+          "lua_ls",
+          "ts_ls",
+          "eslint",
+          "gopls",
+          "clangd",
+          "sqls",
+        },
+      })
+    end
+  },
+  {
     "neovim/nvim-lspconfig",
     dependencies = {
-        "williamboman/mason.nvim", -- LSP installer
-        "williamboman/mason-lspconfig.nvim", -- Bridge between Mason & LSP
-        "j-hui/fidget.nvim", -- LSP progress indicator
-        "folke/neodev.nvim", -- Better Lua dev for Neovim
+      "folke/neodev.nvim"
     },
-    config = function()
-        -- Mason setup
-        require("mason").setup()
-        require("mason-lspconfig").setup({
-            ensure_installed = lsps,
-            automatic_installation = true,
-        })
+    config = function ()
+      local lspconfig = require("lspconfig")
 
-        -- Nvim Lsp
-        require("neodev").setup()
+      require("neodev").setup()
+      require("neodev.config").types()
+      lspconfig.lua_ls.setup({
+        on_attach = on_attach,
+        settings = {
+          Lua = {
+            runtime = { version = "LuaJIT" },
+            diagnostics = { globals = { "vim" } },
+            workspace = { checkThirdParty = false },
+            telemetry = { enable = false },
+          },
+        }
+      })
 
-        -- Load LSP Configs
-        local lspconfig = require("lspconfig")
+      lspconfig.ts_ls.setup({ on_attach = on_attach })
 
-        -- Common on_attach function for keybindings
-        local on_attach = function(client, bufnr)
-            local opts = { buffer = bufnr, noremap = true, silent = true }
-            vim.keymap.set("n", "gd", vim.lsp.buf.definition, opts)
-            vim.keymap.set("n", "K", vim.lsp.buf.hover, opts)
-            vim.keymap.set("n", "<leader>rn", vim.lsp.buf.rename, opts)
-            vim.keymap.set("n", "<leader>cf", cleanFormat, opts)
+      lspconfig.eslint.setup({ on_attach = on_attach })
 
-            -- jump between issues
-            -- vim.keymap.set("n", "<leader>ii", vim.diagnostic.get, opts)
-            vim.keymap.set("n", "<leader>ih", backwards, opts)
-            vim.keymap.set("n", "<leader>in", forwards, opts)
+      lspconfig.gopls.setup({ on_attach = on_attach })
 
-            -- Semantic tokens the correct way (0.11+)
-            if client.server_capabilities.semanticTokensProvider then
-                local augroup = vim.api.nvim_create_augroup("SemanticTokens", {})
-                vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "TextChanged" }, {
-                    group = augroup,
-                    buffer = bufnr,
-                    callback = function()
-                        vim.lsp.semantic_tokens.start(bufnr, client.id)
-                    end,
-                })
-                vim.lsp.semantic_tokens.start(bufnr, client.id)
-            end
-        end
+      lspconfig.clangd.setup({ on_attach = on_attach })
 
-        -- TODO: Find a way to cleanly individually set LSP configs
+      lspconfig.sqls.setup({ on_attach = on_attach })
 
-        -- Setup servers
-        for _, lsp in ipairs(lsps) do
-            lspconfig[lsp].setup({ on_attach = on_attach })
-        end
-
-        -- LSP Progress UI
-        require("fidget").setup({})
-    end,
+    end -- config
+  }
 }
