@@ -1,3 +1,5 @@
+local actions = require("telescope.actions")
+
 return {
     "nvim-telescope/telescope.nvim",
     lazy = false,
@@ -11,11 +13,15 @@ return {
     },
     opts = {
         defaults = {
+            border = true,
             file_ignore_patterns = { "node_modules", ".git" }, -- Ignore clutter
             mappings = {
                 i = {
                     ["<C-u>"] = false, -- Remove preview scrolling up
                     ["<C-d>"] = false, -- Remove preview scrolling down
+                },
+                n = {
+                  ["<esc><esc>"] = actions.close,
                 },
             },
         },

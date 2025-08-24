@@ -9,8 +9,8 @@ return {
         respect_buf_cwd = true,
         update_cwd = true,
         view = {
-            width = 35,
             side = "left",
+            adaptive_size = true,
         },
         actions = {
             open_file = { quit_on_open = true }

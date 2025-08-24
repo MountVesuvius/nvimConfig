@@ -59,3 +59,4 @@ api.nvim_create_autocmd("FileType", {
 
 -- Idel timeout before things start to happen
 vim.o.updatetime = 300
+-- vim.o.winborder = 'rounded'

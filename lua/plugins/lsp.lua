@@ -29,7 +29,9 @@ local function on_attach(client, bufnr)
   -- Jump to definition
   vim.keymap.set("n", "gd", vim.lsp.buf.definition, opts)
   -- Basic Details
-  vim.keymap.set("n", "K", vim.lsp.buf.hover, opts)
+  vim.keymap.set("n", "K", function ()
+    vim.lsp.buf.hover({ border = 'rounded' })
+  end, opts)
   -- Signatures when in insert mode
   vim.keymap.set("i", "<C-k>", vim.lsp.buf.signature_help, opts)
 
